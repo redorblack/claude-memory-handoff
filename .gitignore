@@ -1,0 +1,22 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# Editors
+.idea/
+.vscode/
+*.swp
+*~
+
+# Logs / tmp
+*.log
+tmp/
+scratch/
+
+# Local, un-shareable overrides (keep private project rules out of the repo)
+local/
+*.local.md
+hooks/hooks.json
+
+# Sanitize gate: your real company terms live here, never committed
+scripts/.denylist

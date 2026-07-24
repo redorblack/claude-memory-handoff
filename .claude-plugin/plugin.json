@@ -1,0 +1,21 @@
+{
+  "name": "claude-memory-handoff",
+  "version": "0.1.0",
+  "description": "Cross-session & cross-compact continuity for Claude Code, built on native memory. Four opt-in hooks: observe tool activity, write a compact checkpoint before compaction, write a dated session summary on stop, and re-inject the freshest recovery context (checkpoint / last-session / WIP handoff) on session start. Unlike a pure-analysis plugin, it deliberately writes to your memory dir — see SECURITY.md.",
+  "author": {
+    "name": "Red",
+    "url": "https://github.com/redorblack"
+  },
+  "homepage": "https://github.com/redorblack/claude-memory-handoff",
+  "repository": "https://github.com/redorblack/claude-memory-handoff",
+  "license": "MIT",
+  "keywords": [
+    "claude-code",
+    "plugin",
+    "memory",
+    "handoff",
+    "session-continuity",
+    "compact",
+    "hooks"
+  ]
+}

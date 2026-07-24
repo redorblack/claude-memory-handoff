@@ -1,0 +1,17 @@
+# Project-specific sensitivity denylist for sanitize-check.sh
+#
+# Copy this file to scripts/.denylist (which is gitignored, so your real terms
+# never get committed). One POSIX extended-regex (ERE) per line; '#' starts a comment.
+# Matching is case-insensitive. Keep it here so the PUBLIC repo never contains
+# your company's real identifiers.
+#
+# Add every internal token that must not leak, e.g.:
+#
+#   your-company-name
+#   yourcompany
+#   com\.yourcompany              # package namespace
+#   internal-service-name
+#   tb_your_internal_table        # internal DB tables
+#   your-internal-mcp-name        # internal MCP / tool names
+#   FirstnameLastname             # teammate names
+#   yourcompany\.com              # corporate domain
