@@ -11,7 +11,7 @@
 
 Long tasks span more than one session — and more than one compaction. Claude Code has a native
 per-project memory dir, but nothing fills it or reads it back for you. `claude-memory-handoff` is
-**four small hooks** that do exactly that, and nothing else:
+**four continuity hooks** — plus one optional handoff nudge — that do exactly that:
 
 ```
         ┌─ PostToolUse ──────────── session-observe.sh  → /tmp/claude-obs-<sid>.jsonl
@@ -33,6 +33,35 @@ session                                                    1. compact checkpoint
 The design is **minimal on purpose**: it records *what happened* and surfaces it next time. It
 does **not** grade your work, learn your habits, or write to any knowledge base (see the scope
 guarantees in [`SECURITY.md`](./SECURITY.md)).
+
+## ✨ Highlights
+
+- **Freshness-gated recovery (48h / 3d / 14d)** — each signal decays on its own clock, so stale
+  context never leaks into a new session and misleads you. The anti-"memory-pollution" design.
+- **A checkpoint that survives lossy compaction** — `PreCompact` drops a structured record *before*
+  the summary throws detail away; `SessionStart` reads it back.
+- **Zero dependency, plain markdown** — no SQLite / vector store / worker / port / network; the whole
+  "database" is a handful of `.md` files you can `git diff`, grep, or hand-edit.
+- **Machine records the mechanical, you record the judgment** — hooks auto-write branch / dirty files
+  / session summary; the handoff stays yours, the nudge only reminds you at clock-out, never writes it.
+
+## 🚀 Quick start
+
+1. **Clone & point** — `git clone`, then point Claude Code at the dir (it has
+   `.claude-plugin/plugin.json` and `hooks/`).
+2. **Enable (opt-in)** — `cp hooks/hooks.json.example hooks/hooks.json`. The hooks write files, so
+   nothing happens until you opt in. Read [`SECURITY.md`](./SECURITY.md) first.
+3. **Just work** — on each tool call / compaction / session end, the hooks auto-write an activity log,
+   a compact checkpoint, and a session summary + `MEMORY.md` index.
+4. **Write the handoff at clock-out** — say you're wrapping up (收工 / 下班 / 明天继续) and
+   `handoff-nudge` reminds you to leave a line in `project_wip_handoff.md` ("what would I tell myself
+   tomorrow"). You write it — it's never auto-generated.
+5. **Auto-recover next time** — the next session's `SessionStart` injects `recovery:` /
+   `prev-session:` / `focus:` context behind freshness gates.
+6. **Sanitize before publishing** — run `scripts/sanitize-check.sh` before pushing to a public repo
+   (exit 3 = do not publish).
+
+> See the **Install**, **Enable**, and **Writing the handoff** sections below for detail.
 
 ## The three recovery signals
 
@@ -68,17 +97,87 @@ cp hooks/hooks.json.example hooks/hooks.json
 The short version: everything is local, under `$HOME/.claude` and `/tmp`; no network, no
 telemetry, no execution of your input.
 
-## Writing the handoff (the one manual part)
+## Writing the handoff (the human-in-the-loop part)
 
 `session-start.sh` *reads* `project_wip_handoff.md`, but **no hook writes it** — a handoff is a
-human judgment ("here's what I'd tell myself tomorrow"), not something to auto-generate. Write it
-yourself when you stop mid-task. The bundled rule
-[`references/memory-discipline.md`](./references/memory-discipline.md) gives the trigger and a
-template, and its path is `<your project memory dir>/project_wip_handoff.md` (delete it when the
-task is done).
+human judgment ("here's what I'd tell myself tomorrow"), not something to auto-generate. What the
+optional **`handoff-nudge`** hook does is *remind* you at the right moment: when your prompt sounds
+like clocking out (收工 / 下班 / 明天继续) it nudges you to write the handoff; when it sounds like
+clocking in (继续 / 开工 / 接着做) it nudges the model to recover context first. The content is
+still yours to write. The bundled rule
+[`references/memory-discipline.md`](./references/memory-discipline.md) gives the triggers and a
+template; the file lives at `<your project memory dir>/project_wip_handoff.md` (delete it when done).
 
-> **Known gap / good first PR:** a scoped, opt-in `project_wip_handoff.md` writer. See
-> `CONTRIBUTING.md`.
+> **Known gap / good first PR:** the nudge reminds, but there's still no *scoped auto-writer* for
+> `project_wip_handoff.md`. See `CONTRIBUTING.md`.
+
+## How it compares
+
+Cross-session continuity is one of the most-requested things in Claude Code, so this is a
+**crowded space**, not a blank one. Two mainstream patterns exist, both converging on local
+markdown + lifecycle hooks:
+
+- **Auto-memory flow** — e.g. [claude-mem](https://github.com/thedotmack/claude-mem): hooks
+  auto-capture / compress / inject, backed by a local SQLite DB (optional vectors).
+- **Explicit-handoff flow** — e.g. [Superpowers](https://github.com/obra/superpowers),
+  [thepushkarp/handoff](https://github.com/thepushkarp/handoff),
+  [claude-handoff](https://github.com/REMvisual/claude-handoff): a slash/skill command writes a
+  structured handoff markdown you control.
+
+This plugin sits **between** the two — hooks auto-write the mechanical records, the handoff stays a
+deliberate human note. At a glance:
+
+| vs | You gain | You give up |
+|---|---|---|
+| **claude-mem** (auto / SQLite) | plain markdown you can read, grep & `git diff`; no DB, no background worker, no open port, no network | semantic search, automatic summary compression |
+| **handoff-plugin crowd** (manual) | automatic PreCompact checkpoint + session summary + clock-in/out nudge | a fully automatic handoff writer (still your 30 seconds) |
+
+### The design bet: why a handoff, not a smarter auto-summary
+
+An auto-summary can tell you *which files changed*. It **cannot** tell you what you were stuck on,
+what you'd already decided, or what you meant to do next — that lives only in your head, and it's the
+most valuable thing to carry across a break. Chasing an ever-smarter machine summary is chasing a
+target that's always one inference short.
+
+So this plugin splits the job by who's actually good at it:
+
+- **The machine records the mechanical** — branch, dirty files, files touched, a pre-compact
+  checkpoint. Automatic, via hooks, zero effort.
+- **You record the judgment** — the handoff. The nudge just taps you on the shoulder the moment you
+  clock out ("30 seconds: what's left, what's the trap?"). It never writes it for you, because a
+  *faked* judgment is worse than none.
+
+That's the whole thesis: **don't automate the part that's worth thinking about.**
+
+### What makes it tick
+
+- **Freshness-gated recovery (48h / 3d / 14d)** — the one trick the others rarely bother with. It
+  does *not* dump all memory into a new session. Each signal decays on its own clock: a compact
+  checkpoint stays relevant ~48h, a session summary 3 days, a handoff 14 — so **stale context can
+  never leak in and mislead you.** This is the anti-"memory-pollution" design.
+- **A checkpoint that survives lossy compaction** — `PreCompact` drops a structured record (branch +
+  dirty files) *before* Claude Code's summary throws detail away; `SessionStart` reads it back.
+- **Zero dependency, plain markdown** — no SQLite, no vector store, no worker, no port, no network.
+  The entire "database" is a handful of `.md` files you can `git diff`, grep, or hand-edit.
+- **CJK-aware compact timing** — the compact guidance factors in CJK/English token ratio (CJK is far
+  less token-efficient, so it should compact sooner). A nicety for non-English workflows.
+
+### Where it's weaker (be honest)
+
+- **No semantic search.** Recall is grep + freshness gates, not vector/FTS retrieval. claude-mem wins
+  when you need "find that thing I did three weeks ago."
+- **Shallow session summary.** It records *which* files were touched, not a semantic diff of *what*
+  changed — a breadcrumb, not a changelog.
+- **The nudge is keywords, not understanding.** Clock-out/in detection is regex; it can misfire on an
+  unrelated "继续" or miss a phrasing it doesn't know.
+- **Per-session by design, not a knowledge base.** It carries work state across a break; it is not a
+  long-term project fact store (use a general framework below for that).
+
+**Not competitors:** general memory frameworks ([mem0](https://mem0.ai),
+[Letta](https://github.com/letta-ai/letta), the official
+[knowledge-graph memory server](https://www.npmjs.com/package/@modelcontextprotocol/server-memory))
+solve a *different* problem — remembering facts about the world/user via LLM-driven tool calls,
+usually over a vector/graph DB. This plugin remembers *your work state*. Use both.
 
 ## Security & publishing safely
 

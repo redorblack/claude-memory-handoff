@@ -1,6 +1,16 @@
 {
   "_comment": "OPT-IN. Copy this file to hooks/hooks.json to activate continuity. It is off by default on purpose — see README. Unlike a read-only nudge, these hooks WRITE files under your memory dir and observe tool activity locally (never sent anywhere) — read SECURITY.md before enabling.",
   "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/handoff-nudge.sh"
+          }
+        ]
+      }
+    ],
     "PostToolUse": [
       {
         "hooks": [

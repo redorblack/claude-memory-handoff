@@ -1,7 +1,7 @@
 # Security & Safety Contract
 
-This plugin ships **four opt-in hooks**. Unlike a read-only nudge, they **deliberately write
-files** — that is the whole point of continuity. This document is the explicit contract for
+This plugin ships **five opt-in hooks**. Four of them **deliberately write files** — that is the
+whole point of continuity — and one (`handoff-nudge`) is a read-only reminder that writes nothing. This document is the explicit contract for
 exactly what they read, what they write, and what they will never do.
 
 > **The one difference you must understand before enabling:** this plugin **writes to disk**.
@@ -13,6 +13,7 @@ exactly what they read, what they write, and what they will never do.
 
 | Hook (event) | Reads | Writes |
 |---|---|---|
+| `handoff-nudge.sh` (UserPromptSubmit) | your prompt text on stdin | **nothing** — prints a one-line reminder to stdout when you sound like you're clocking out/in |
 | `session-observe.sh` (PostToolUse) | the tool-call payload on stdin | one JSONL line per tool call to `/tmp/claude-obs-<session_id>.jsonl` (500KB cap, auto-archived) |
 | `pre-compact.sh` (PreCompact) | `git` status of the current repo | `<memory>/.compact-checkpoint.md`; injects a summary-guidance `systemMessage` |
 | `session-start.sh` (SessionStart) | the 3 memory files below (freshness-gated) | nothing new; deletes obs files >120min and session summaries >14d (housekeeping only) |

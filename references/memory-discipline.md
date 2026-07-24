@@ -40,7 +40,15 @@ When you stop **mid-task** (end of day, context switch), write a handoff so the 
 `SessionStart` can resurface it as `focus:`. This is the one file the hooks read but never write —
 it's a human judgment call.
 
-**Trigger:** "stopping for now", "pick this up tomorrow", "handing off".
+**Clock-out trigger — write it:** 收工 / 下班 / 明天继续 · "stopping for now" / "wrap up" /
+"pick this up tomorrow". Write the handoff *before* you leave.
+
+**Clock-in trigger — read it:** 继续 / 开工 / 接着做 · "resume" / "back to work" / "where I left
+off". Recover context *before* acting: read `project_wip_handoff.md`, skim the latest
+`.session-*.md`, then restate the goal in one sentence.
+
+The optional `handoff-nudge` hook (`hooks/handoff-nudge.sh`) watches for these phrases and prints a
+one-line reminder — it **never writes the file itself**; the content stays your judgment call.
 
 **Template:**
 
